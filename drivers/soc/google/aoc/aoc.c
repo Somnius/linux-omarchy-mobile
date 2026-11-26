@@ -1251,6 +1251,7 @@ static const struct aoc_soc_data gs201_aoc_data = {
  * reads the chip id as on gs201, and sets its SSMT to bypass.
  */
 static const struct aoc_soc_data zuma_aoc_data = {
+	.ordered_sensor_supplies = true,
 	.merge_subrevision_into_type = true,
 	.configure_ssmt = true,
 	.chipid_main_reg = 0x10,
