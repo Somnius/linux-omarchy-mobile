@@ -1575,8 +1575,9 @@ static int gs_decon_probe(struct platform_device *pdev)
 		int n;
 
 		mutex_lock(&dc->drm.mode_config.mutex);
-		n = dc->connector.funcs->fill_modes(&dc->connector, dc->width,
-						    dc->height);
+		n = drm_helper_probe_single_connector_modes(&dc->connector,
+							    dc->width,
+							    dc->height);
 		mutex_unlock(&dc->drm.mode_config.mutex);
 		if (!n)
 			dev_warn(dc->dev, "connector probe found no modes\n");
