@@ -417,12 +417,7 @@ static void s3c64xx_spi_set_native_cs(struct spi_device *spi, bool high)
 	struct s3c64xx_spi_driver_data *sdd =
 					spi_controller_get_devdata(spi->controller);
 
-	if (sdd->cntrlr_info->no_cs)
-		return;
-	if (spi_is_csgpiod(spi))
-		writel(S3C64XX_SPI_CS_AUTO | S3C64XX_SPI_CS_NSC_CNT_2 | S3C64XX_SPI_CS_SIG_INACT,
-		       sdd->regs + S3C64XX_SPI_CS_REG);
-	else
+	if (!sdd->cntrlr_info->no_cs)
 		writel(high ? S3C64XX_SPI_CS_SIG_INACT : 0,
 		       sdd->regs + S3C64XX_SPI_CS_REG);
 }
