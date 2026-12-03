@@ -367,7 +367,7 @@
 
 /*
  * Off in zuma.dtsi: its System MMU isn't described, so the closed firmware
- * can reach all memory below 4 GiB. omarchy-mobile's device/husky overlay
+ * can reach all memory below 4 GiB. Omamobile's device/husky overlay
  * enables it and mfc_pool for owners who want hardware video.
  */
 &mfc {
