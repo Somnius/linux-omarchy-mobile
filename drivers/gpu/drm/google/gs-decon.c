@@ -1221,7 +1221,8 @@ static const struct drm_mode_config_helper_funcs gs_decon_mode_config_helpers = 
 DEFINE_DRM_GEM_DMA_FOPS(gs_decon_fops);
 
 static const struct drm_driver gs_decon_driver = {
-	.driver_features = DRIVER_GEM | DRIVER_MODESET | DRIVER_ATOMIC,
+	.driver_features = DRIVER_GEM | DRIVER_MODESET | DRIVER_ATOMIC |
+			   DRIVER_SYNCOBJ | DRIVER_SYNCOBJ_TIMELINE,
 	.fops = &gs_decon_fops,
 	DRM_GEM_DMA_DRIVER_OPS,
 	DRM_FBDEV_DMA_DRIVER_OPS,
