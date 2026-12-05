@@ -47,6 +47,9 @@
 #define CLK_DOUT_G3D_GLB		38
 #define CLK_DOUT_G3D_NOCD		39
 #define CLK_DOUT_G3D_SWITCH		40
+#define CLK_MOUT_CIS_CLK2		41
+#define CLK_GOUT_CIS_CLK2		42
+#define CLK_DOUT_CIS_CLK2		43
 
 /* CMU_HSI0: USI2, the touchscreen's SPI, and USI3, the GNSS receiver's SPI. */
 #define CLK_GOUT_HSI0_ALT		1
