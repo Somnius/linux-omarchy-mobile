@@ -9,10 +9,13 @@
 #include <linux/unaligned.h>
 #include <net/cfg80211.h>
 
+#include <brcm_hw_ids.h>
 #include <brcmu_wifi.h>
 #include <brcmu_utils.h>
 #include <defs.h>
 #include "core.h"
+#include "bus.h"
+#include "common.h"
 #include "debug.h"
 #include "fwil.h"
 #include "fwil_types.h"
@@ -2164,6 +2167,53 @@ static int brcmf_p2p_release_p2p_if(struct brcmf_cfg80211_vif *vif)
 }
 
 /**
+ * brcmf_p2p_add_p2pdev_noevent() - set up the P2P_DEVICE interface by hand.
+ *
+ * @p2p: P2P specific data.
+ * @pri_ifp: primary interface.
+ * @p2p_vif: the discovery vif that is being created.
+ *
+ * Some firmware (seen on BCM4398) accepts "p2p_disc" but never delivers an
+ * IF ADD event the driver can use for the discovery bsscfg. The vendor
+ * driver does not wait for one either: it reads the bsscfg index from the
+ * "p2p_dev" iovar. Do the same when the event did not arrive in time.
+ * Only done for the no-netdev P2P_DEVICE case (p2p_enable not set), and
+ * only on the BCM4398 until other chips have been tested.
+ */
+static int brcmf_p2p_add_p2pdev_noevent(struct brcmf_p2p_info *p2p,
+					struct brcmf_if *pri_ifp,
+					struct brcmf_cfg80211_vif *p2p_vif)
+{
+	struct brcmf_pub *drvr = p2p->cfg->pub;
+	struct brcmf_if *p2p_ifp;
+	u32 bsscfgidx;
+	int err;
+
+	if (drvr->settings->p2p_enable ||
+	    drvr->bus_if->chip != BRCM_CC_4398_CHIP_ID)
+		return -EIO;
+
+	/* the event may have landed just after the wait timed out */
+	if (p2p_vif->ifp)
+		return 0;
+
+	err = brcmf_fil_iovar_int_get(pri_ifp, "p2p_dev", &bsscfgidx);
+	if (err < 0 || bsscfgidx == 0 || bsscfgidx >= BRCMF_MAX_IFS ||
+	    drvr->iflist[bsscfgidx])
+		return -EIO;
+
+	p2p_ifp = brcmf_add_if(drvr, bsscfgidx, 0, true, NULL, p2p->dev_addr);
+	if (IS_ERR(p2p_ifp))
+		return -EIO;
+
+	p2p_ifp->vif = p2p_vif;
+	p2p_vif->ifp = p2p_ifp;
+	bphy_info_once(drvr, "no IF event for P2P device, using bsscfg %u\n",
+		       bsscfgidx);
+	return 0;
+}
+
+/**
  * brcmf_p2p_create_p2pdev() - create a P2P_DEVICE virtual interface.
  *
  * @p2p: P2P specific data.
@@ -2220,9 +2270,11 @@ static struct wireless_dev *brcmf_p2p_create_p2pdev(struct brcmf_p2p_info *p2p,
 	brcmf_cfg80211_arm_vif_event(p2p->cfg, NULL);
 	brcmf_fweh_p2pdev_setup(pri_ifp, false);
 	if (!err) {
-		bphy_err(drvr, "timeout occurred\n");
-		err = -EIO;
-		goto fail;
+		err = brcmf_p2p_add_p2pdev_noevent(p2p, pri_ifp, p2p_vif);
+		if (err) {
+			bphy_err(drvr, "timeout occurred\n");
+			goto fail;
+		}
 	}
 
 	/* discovery interface created */
