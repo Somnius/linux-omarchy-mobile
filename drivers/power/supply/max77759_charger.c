@@ -1469,7 +1469,7 @@ static void stop_work(struct max77759_charger *chg)
 	}
 	/* Under the lock: the threshold read-back reports it */
 	scoped_guard(mutex, &chg->lock)
-		chg->defended = defended;
+		WRITE_ONCE(chg->defended, defended);
 
 	stop_effective(end, start, defended, &e, &st);
 	stopped = chg->stop_inhibit;
