@@ -1845,6 +1845,11 @@ static void max77759_charger_shutdown(struct platform_device *pdev)
 
 	/* No guard run after this, not even one the notifier kicks */
 	disable_delayed_work_sync(&chg->guard_work);
+	/*
+	 * Unlike unbind, the battery's wake level (stop_set_wake()) stays: the
+	 * gauge driver keeps it in memory and writes it to the chip only at
+	 * its suspend, so a power-off leaves nothing of it behind.
+	 */
 	max77759_charger_restore_float(chg);
 }
 
