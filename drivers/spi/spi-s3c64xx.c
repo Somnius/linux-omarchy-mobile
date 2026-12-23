@@ -156,6 +156,8 @@ struct s3c64xx_spi_dma_data {
  * @manual_native_cs: True if the SPI core controls native CS over each message.
  * @has_loopback: True if loopback mode can be supported
  * @use_32bit_io: True if the SoC allows only 32-bit register accesses.
+ * @poll_late_irq: True if a PIO transfer polls the RX FIFO level when its
+ *	interrupt does not arrive in time, instead of failing.
  *
  * The Samsung s3c64xx SPI controller are used on various Samsung SoC's but
  * differ in some aspects such as the size of the fifo and spi bus clock
@@ -178,6 +180,7 @@ struct s3c64xx_spi_port_config {
 	bool	has_loopback;
 	bool	use_32bit_io;
 	bool	poll_full_fifo;
+	bool	poll_late_irq;
 };
 
 /**
@@ -648,6 +651,7 @@ static int s3c64xx_wait_for_dma(struct s3c64xx_spi_driver_data *sdd,
 }
 
 static int s3c64xx_wait_for_pio(struct s3c64xx_spi_driver_data *sdd,
+				struct spi_device *spi,
 				struct spi_transfer *xfer, bool use_irq)
 {
 	void __iomem *regs = sdd->regs;
@@ -671,8 +675,22 @@ static int s3c64xx_wait_for_pio(struct s3c64xx_spi_driver_data *sdd,
 
 	if (use_irq) {
 		val = msecs_to_jiffies(ms);
-		if (!wait_for_completion_timeout(&sdd->xfer_completion, val))
-			return -ETIMEDOUT;
+		if (!wait_for_completion_timeout(&sdd->xfer_completion, val)) {
+			if (!sdd->port_conf->poll_late_irq)
+				return -ETIMEDOUT;
+
+			/* the level before the poll: full if only the IRQ was lost */
+			status = readl(regs + S3C64XX_SPI_STATUS);
+
+			/* a late interrupt must not complete a later wait */
+			val = readl(regs + S3C64XX_SPI_INT_EN);
+			writel(val & ~S3C64XX_SPI_INT_RX_FIFORDY_EN,
+			       regs + S3C64XX_SPI_INT_EN);
+
+			dev_warn_ratelimited(&spi->dev,
+					     "RX FIFO ready interrupt late or lost, level %u of %u, polling\n",
+					     RX_FIFO_LVL(status, sdd), xfer->len);
+		}
 	}
 
 	val = msecs_to_loops(ms);
@@ -940,7 +958,7 @@ static int s3c64xx_spi_transfer_one(struct spi_controller *host,
 		if (use_dma)
 			status = s3c64xx_wait_for_dma(sdd, xfer);
 		else
-			status = s3c64xx_wait_for_pio(sdd, xfer, use_irq);
+			status = s3c64xx_wait_for_pio(sdd, spi, xfer, use_irq);
 
 		if (status) {
 			dev_err(&spi->dev,
@@ -1670,6 +1688,7 @@ static const struct s3c64xx_spi_port_config zumapro_spi_port_config = {
 	.use_32bit_io	= true,
 	.manual_native_cs = true,
 	.poll_full_fifo	= true,
+	.poll_late_irq	= true,
 };
 
 static const struct platform_device_id s3c64xx_spi_driver_ids[] = {
