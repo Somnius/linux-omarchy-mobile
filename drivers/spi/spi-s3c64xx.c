@@ -682,14 +682,20 @@ static int s3c64xx_wait_for_pio(struct s3c64xx_spi_driver_data *sdd,
 			/* the level before the poll: full if only the IRQ was lost */
 			status = readl(regs + S3C64XX_SPI_STATUS);
 
-			/* a late interrupt must not complete a later wait */
+			/*
+			 * A late interrupt must not complete a later wait. Keep
+			 * the value read here for the warning: if the enable bit
+			 * is off already, the handler has turned it off.
+			 */
 			val = readl(regs + S3C64XX_SPI_INT_EN);
 			writel(val & ~S3C64XX_SPI_INT_RX_FIFORDY_EN,
 			       regs + S3C64XX_SPI_INT_EN);
 
 			dev_warn_ratelimited(&spi->dev,
-					     "RX FIFO ready interrupt late or lost, level %u of %u, polling\n",
-					     RX_FIFO_LVL(status, sdd), xfer->len);
+					     "RX FIFO ready interrupt late or lost, level %u of %u, RX_FIFORDY_EN %s, polling\n",
+					     RX_FIFO_LVL(status, sdd), xfer->len,
+					     val & S3C64XX_SPI_INT_RX_FIFORDY_EN ?
+					     "set" : "clear");
 		}
 	}
 
